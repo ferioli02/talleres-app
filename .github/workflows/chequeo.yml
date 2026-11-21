@@ -1,0 +1,34 @@
+# Se corre solo en cada cambio que se sube a GitHub.
+name: Chequeo
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  chequeo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Busca claves o contraseñas subidas por error (SEGURIDAD.md, regla 2)
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Dependencias con vulnerabilidades graves (SEGURIDAD.md, regla 18)
+      - run: npm audit --omit=dev --audit-level=high
