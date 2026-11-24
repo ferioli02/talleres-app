@@ -14,6 +14,7 @@ Las fuentes de verdad son los documentos del Project de claude.ai "app talleres"
 - **Errores:** mensaje claro para el usuario, detalle solo en logs del servidor. Los logs no guardan DNI, contraseñas ni tokens.
 - **Diseño:** que no parezca hecho con IA (skill frontend-design). Nada de tarjetas redondeadas iguales con sombra gris, etiquetas en MAYÚSCULAS, flechitas "→" ni degradés de adorno.
 - **Textos de la app en castellano rioplatense, simples:** "Pagar cuota", no "Procesar pago". Errores que dicen qué pasó y cómo seguir, sin pedir disculpas.
+- **Código mínimo: no rellenar el código con líneas que no tienen sentido.** Solo lo que pide la tarea: nada "por las dudas", ni plantillas enteras copiadas, ni librerías para algo que se resuelve en pocas líneas. Antes de agregar un archivo o una dependencia, preguntarse si hace falta hoy. Lo que deja de usarse se borra.
 - **Pruebas primero** (TDD). Antes de dar una tarea por terminada: `npm run lint`, `npm run typecheck`, `npm test`.
 
 ## Comandos
