@@ -1,16 +1,28 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Redirect } from 'expo-router';
+import { StyleSheet, Text } from 'react-native';
 
-// Pantalla provisoria: el diseño real sale del plan de diseño (tarea P1).
-export default function Inicio() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.titulo}>Talleres</Text>
-      <Text>La app del club está en construcción.</Text>
-    </View>
-  );
+import { Boton } from '@/components/Boton';
+import { Pantalla } from '@/components/Pantalla';
+import { inicioSegunRoles } from '@/lib/rutas';
+import { useSesion } from '@/lib/sesion';
+import { colores, letra } from '@/lib/tema';
+
+export default function Index() {
+  const { cargando, error, usuarioId, aceptoReglamento, roles, refrescar } = useSesion();
+  if (error && !usuarioId) {
+    return (
+      <Pantalla>
+        <Text style={styles.texto}>{error}</Text>
+        <Boton texto="Reintentar" onPress={refrescar} />
+      </Pantalla>
+    );
+  }
+  if (cargando) return null;
+  if (!usuarioId) return <Redirect href="/(entrar)/entrar" />;
+  if (!aceptoReglamento) return <Redirect href="/(entrar)/aceptar" />;
+  return <Redirect href={inicioSegunRoles(roles)} />;
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
-  titulo: { fontSize: 28, fontWeight: '700' },
+  texto: { fontFamily: letra.negrita, fontSize: 16, color: colores.verdeNoche },
 });
