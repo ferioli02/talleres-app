@@ -32,7 +32,7 @@ async function vincular(adulto: string, chico: string, estado: string, esRespons
   ]);
 }
 
-async function cargar(usuario: string, dni: string, extra: unknown[] = [null, null, null]) {
+async function cargar(usuario: string, dni: string, extra: unknown[] = ['Juan', 'Pérez', '2015-03-01']) {
   const rows = await como<{ r: Resultado }>(db, usuario, 'select cargar_chico($1, $2, $3, $4) as r', [
     dni,
     ...extra,
@@ -94,12 +94,8 @@ it('6. chico de baja', async () => {
   await expect(cargar(u, '20000006')).rejects.toThrow('Ese chico está dado de baja. Hablá con la comisión.');
 });
 
-it('7. DNI nuevo: pide los datos o crea el chico pendiente', async () => {
+it('7. DNI nuevo: crea el chico pendiente', async () => {
   const u = await crearUsuario(db, { email: 'f7@test.com' });
-  await expect(cargar(u, '20000007')).rejects.toThrow(
-    'Ese DNI no está en el padrón. Completá nombre, apellido y fecha de nacimiento.',
-  );
-  await expect(cargar(u, '20000007', ['Ana', null, '2016-05-05'])).rejects.toThrow(/no está en el padrón/);
   const r = await cargar(u, '20000007', ['Ana', 'Gómez', '2016-05-05']);
   expect(r.estado).toBe('pendiente');
   expect(await vinculo(u, r.chico_id)).toEqual([{ estado: 'pendiente', es_responsable: true }]);
@@ -119,7 +115,7 @@ it('anota la actividad sin el DNI', async () => {
   );
   expect(rows).toHaveLength(1);
   expect(rows[0].tipo).toBe('chico_cargado');
-  expect(rows[0].detalle).toEqual({ chico_id: chico, resultado: 'aprobado' });
+  expect(rows[0].detalle).toEqual({ chico_id: chico, resultado: 'aprobado', datos_coinciden: true });
   expect(JSON.stringify(rows[0].detalle)).not.toContain('20000008');
 });
 
@@ -238,4 +234,188 @@ it('2 antes que 6: un vínculo pendiente de un chico dado de baja después devue
   const chico = await nuevoChico('42000001', 'baja');
   await vincular(u, chico, 'pendiente');
   expect(await cargar(u, '42000001')).toEqual({ chico_id: chico, estado: 'pendiente' });
+});
+
+const FALTAN = 'Completá DNI, nombre, apellido y fecha de nacimiento.';
+
+it('pide los cuatro datos en todas las llamadas', async () => {
+  const u = await crearUsuario(db, { email: 'ffalta@test.com' });
+  const chico = await nuevoChico('50000001');
+  for (const extra of [
+    [null, 'Pérez', '2015-03-01'],
+    ['Juan', null, '2015-03-01'],
+    ['Juan', 'Pérez', null],
+    ['  ', 'Pérez', '2015-03-01'],
+    [null, null, null],
+  ]) {
+    await expect(cargar(u, '50000001', extra)).rejects.toThrow(FALTAN);
+  }
+  await expect(cargar(u, '50000001', ['Juan', 'Pérez', '2999-01-01'])).rejects.toThrow('Revisá la fecha de nacimiento.');
+  expect(await vinculo(u, chico)).toEqual([]);
+});
+
+async function actividadDe(u: string) {
+  const { rows } = await db.query<{ detalle: Record<string, unknown> }>(
+    'select detalle from actividad where actor_id = $1 order by id',
+    [u],
+  );
+  return rows.map((r) => r.detalle);
+}
+
+it('datos que coinciden, con tildes, mayúsculas y espacios de más en el apellido: aprobado y responsable', async () => {
+  const u = await crearUsuario(db, { email: 'fcoin@test.com' });
+  const chico = await nuevoChico('50000002');
+  const r = await cargar(u, '50000002', ['Juancito', '  PEREZ   ', '2015-03-01']);
+  expect(r).toEqual({ chico_id: chico, estado: 'aprobado' });
+  const { rows } = await db.query('select estado, es_responsable, datos_coinciden from vinculos where adulto_id = $1', [u]);
+  expect(rows).toEqual([{ estado: 'aprobado', es_responsable: true, datos_coinciden: true }]);
+  expect(await actividadDe(u)).toEqual([{ chico_id: chico, resultado: 'aprobado', datos_coinciden: true }]);
+});
+
+it('apellido distinto: pendiente, sin revelar qué campo falló', async () => {
+  const u = await crearUsuario(db, { email: 'fapel@test.com' });
+  const chico = await nuevoChico('50000003');
+  expect(await cargar(u, '50000003', ['Juan', 'Gómez', '2015-03-01'])).toEqual({ chico_id: chico, estado: 'pendiente' });
+  const { rows } = await db.query('select estado, es_responsable, datos_coinciden from vinculos where adulto_id = $1', [u]);
+  expect(rows).toEqual([{ estado: 'pendiente', es_responsable: true, datos_coinciden: false }]);
+  expect(await actividadDe(u)).toEqual([{ chico_id: chico, resultado: 'pendiente', datos_coinciden: false }]);
+});
+
+it('datos que no coinciden en un chico con responsable: pendiente y no responsable', async () => {
+  const resp = await crearUsuario(db, { email: 'fnr@test.com' });
+  const u = await crearUsuario(db, { email: 'fnu@test.com' });
+  const chico = await nuevoChico('50000004');
+  await vincular(resp, chico, 'aprobado', true);
+  await cargar(u, '50000004', ['Juan', 'Pérez', '2014-03-01']);
+  expect(await vinculo(u, chico)).toEqual([{ estado: 'pendiente', es_responsable: false }]);
+});
+
+it('un chico nuevo guarda datos_coinciden en null', async () => {
+  const u = await crearUsuario(db, { email: 'fnuevo@test.com' });
+  const r = await cargar(u, '50000005', ['Ana', 'Gómez', '2016-05-05']);
+  const { rows } = await db.query('select datos_coinciden from vinculos where adulto_id = $1', [u]);
+  expect(rows).toEqual([{ datos_coinciden: null }]);
+  expect(await actividadDe(u)).toEqual([{ chico_id: r.chico_id, resultado: 'pendiente', datos_coinciden: null }]);
+});
+
+it('PRD 23: fecha equivocada del padrón, la comisión ve datos_coinciden = false y aprueba', async () => {
+  const com = await crearUsuario(db, { email: 'fcom@test.com', roles: ['comision'] });
+  const u = await crearUsuario(db, { email: 'f23@test.com' });
+  const chico = await nuevoChico('50000006');
+  expect(await cargar(u, '50000006', ['Juan', 'Pérez', '2015-03-02'])).toEqual({ chico_id: chico, estado: 'pendiente' });
+
+  const antes = await como<{ apellido: string | null; numero_socio: number | null; estado_vinculo: string }>(
+    db,
+    u,
+    'select * from mis_chicos()',
+  );
+  expect(antes).toEqual([expect.objectContaining({ nombre: null, apellido: null, numero_socio: null, estado_vinculo: 'pendiente' })]);
+
+  const filas = await como<{ tipo: string; adulto_id: string; datos_coinciden: boolean | null }>(
+    db,
+    com,
+    'select tipo, adulto_id, datos_coinciden from pendientes() where chico_id = $1',
+    [chico],
+  );
+  expect(filas).toEqual([{ tipo: 'adulto', adulto_id: u, datos_coinciden: false }]);
+
+  await como(db, com, 'select aprobar_vinculo($1, $2)', [u, chico]);
+  const despues = await como<{ apellido: string; estado_vinculo: string; es_responsable: boolean }>(
+    db,
+    u,
+    'select * from mis_chicos()',
+  );
+  expect(despues).toEqual([expect.objectContaining({ apellido: 'Pérez', estado_vinculo: 'aprobado', es_responsable: true })]);
+});
+
+it('pendientes: las filas de chico traen datos_coinciden null', async () => {
+  const com = await crearUsuario(db, { email: 'fcom2@test.com', roles: ['comision'] });
+  const u = await crearUsuario(db, { email: 'fpcn@test.com' });
+  const r = await cargar(u, '50000007', ['Ana', 'Gómez', '2016-05-05']);
+  const filas = await como(db, com, 'select tipo, datos_coinciden from pendientes() where chico_id = $1', [r.chico_id]);
+  expect(filas).toEqual([{ tipo: 'chico', datos_coinciden: null }]);
+});
+
+async function chicoConApellido(dni: string, apellido: string, estado = 'activo') {
+  const { rows } = await db.query<{ id: string }>(
+    `insert into chicos (dni, nombre, apellido, fecha_nacimiento, estado)
+     values ($1, 'Juan', $2, '2015-03-01', $3) returning id`,
+    [dni, apellido, estado],
+  );
+  return rows[0].id;
+}
+
+it('datos que coinciden desplazan al responsable pendiente con datos que no coincidían', async () => {
+  const intruso = await crearUsuario(db, { email: 'fint@test.com' });
+  const u = await crearUsuario(db, { email: 'fnew@test.com' });
+  const chico = await nuevoChico('60000001');
+  await cargar(intruso, '60000001', ['Juan', 'Gómez', '2015-03-01']);
+  expect(await vinculo(intruso, chico)).toEqual([{ estado: 'pendiente', es_responsable: true }]);
+  expect(await cargar(u, '60000001')).toEqual({ chico_id: chico, estado: 'aprobado' });
+  expect(await vinculo(u, chico)).toEqual([{ estado: 'aprobado', es_responsable: true }]);
+  expect(await vinculo(intruso, chico)).toEqual([{ estado: 'pendiente', es_responsable: false }]);
+  const { rows } = await db.query<{ tipo: string; detalle: unknown }>(
+    `select tipo, detalle from actividad where actor_id = $1 and tipo = 'responsable_reasignado'`,
+    [u],
+  );
+  expect(rows).toEqual([
+    { tipo: 'responsable_reasignado', detalle: { chico_id: chico, anterior: intruso, nuevo: u } },
+  ]);
+});
+
+it('datos que no coinciden no desplazan a un responsable pendiente', async () => {
+  const intruso = await crearUsuario(db, { email: 'fint2@test.com' });
+  const u = await crearUsuario(db, { email: 'fnew2@test.com' });
+  const chico = await nuevoChico('60000002');
+  await cargar(intruso, '60000002', ['Juan', 'Gómez', '2015-03-01']);
+  await cargar(u, '60000002', ['Juan', 'Otro', '2015-03-01']);
+  expect(await vinculo(intruso, chico)).toEqual([{ estado: 'pendiente', es_responsable: true }]);
+  expect(await vinculo(u, chico)).toEqual([{ estado: 'pendiente', es_responsable: false }]);
+});
+
+it('un segundo adulto de un chico pendiente queda con datos_coinciden null', async () => {
+  const a = await crearUsuario(db, { email: 'fsp1@test.com' });
+  const b = await crearUsuario(db, { email: 'fsp2@test.com' });
+  await cargar(a, '60000003', ['Ana', 'Gómez', '2016-05-05']);
+  await cargar(b, '60000003', ['Cualquiera', 'Otro', '2010-01-01']);
+  const { rows } = await db.query('select estado, es_responsable, datos_coinciden from vinculos where adulto_id = $1', [b]);
+  expect(rows).toEqual([{ estado: 'pendiente', es_responsable: false, datos_coinciden: null }]);
+});
+
+it('normaliza apóstrofes, guiones, tildes y ñ en el apellido', async () => {
+  const casos: [string, string][] = [
+    ["D'Angelo", 'DAngelo'],
+    ['Muñoz', 'MUNOZ'],
+    ['Peña', 'pena'],
+    ['François', 'francois'],
+    ['Núñez', 'NUNEZ'],
+    ['Dângelo', 'dangelo'],
+    ['Pérez-Gómez', 'Perez Gomez'],
+    ['Perez Gomez', 'PerezGomez'],
+    ['Pérez-Gómez', '  perez   gomez '],
+  ];
+  for (const [i, [guardado, tipeado]] of casos.entries()) {
+    const u = await crearUsuario(db, { email: `fnorm${i}@test.com` });
+    const chico = await chicoConApellido(`6100000${i}`, guardado);
+    expect(await cargar(u, `6100000${i}`, ['Juan', tipeado, '2015-03-01'])).toEqual({ chico_id: chico, estado: 'aprobado' });
+  }
+});
+
+it('mis_chicos no muestra ni el nombre si los datos no coincidían', async () => {
+  const u = await crearUsuario(db, { email: 'fmasc@test.com' });
+  const chico = await nuevoChico('60000004');
+  await cargar(u, '60000004', ['Juan', 'Otro', '2015-03-01']);
+  const rows = await como<Record<string, unknown>>(db, u, 'select * from mis_chicos()');
+  expect(rows).toEqual([
+    expect.objectContaining({ chico_id: chico, nombre: null, apellido: null, estado_vinculo: 'pendiente' }),
+  ]);
+});
+
+it('2. un vínculo existente no cambia datos_coinciden aunque se cargue con otros datos', async () => {
+  const u = await crearUsuario(db, { email: 'fre@test.com' });
+  const chico = await nuevoChico('60000005');
+  await cargar(u, '60000005', ['Juan', 'Otro', '2015-03-01']);
+  expect(await cargar(u, '60000005')).toEqual({ chico_id: chico, estado: 'pendiente' });
+  const { rows } = await db.query('select datos_coinciden from vinculos where adulto_id = $1', [u]);
+  expect(rows).toEqual([{ datos_coinciden: false }]);
 });

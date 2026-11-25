@@ -155,7 +155,7 @@ describe('aprobar_vinculo', () => {
     expect((await vinculo(adulto, c)).estado).toBe('pendiente');
   });
 
-  it('solo aprueba adultos de chicos activos y que no son responsables', async () => {
+  it('no aprueba adultos de chicos pendientes ni de baja', async () => {
     const com = await usuario(['comision']);
     const adulto = await usuario();
     const resp = await usuario();
@@ -169,12 +169,12 @@ describe('aprobar_vinculo', () => {
     await expect(como(db, com, 'select aprobar_vinculo($1, $2)', [adulto, baja])).rejects.toThrow(
       'Ese chico está dado de baja.',
     );
-    const activo = await nuevoChico('activo');
-    await vincular(resp, activo, 'pendiente', true);
-    await expect(como(db, com, 'select aprobar_vinculo($1, $2)', [resp, activo])).rejects.toThrow(
-      'Ese adulto se aprueba junto con el chico.',
+    // Un responsable pendiente de un chico pendiente: aplica el primer mensaje.
+    await vincular(resp, pendiente, 'pendiente', true);
+    await expect(como(db, com, 'select aprobar_vinculo($1, $2)', [resp, pendiente])).rejects.toThrow(
+      'Primero hay que aprobar al chico.',
     );
-    for (const [a, c] of [[adulto, pendiente], [adulto, baja], [resp, activo]]) {
+    for (const [a, c] of [[adulto, pendiente], [adulto, baja], [resp, pendiente]]) {
       expect((await vinculo(a, c)).estado).toBe('pendiente');
     }
   });
@@ -187,6 +187,40 @@ describe('aprobar_vinculo', () => {
     const msg = 'Ese adulto no está pendiente de aprobación.';
     await expect(como(db, com, 'select aprobar_vinculo($1, $2)', [adulto, c])).rejects.toThrow(msg);
     await expect(como(db, com, 'select aprobar_vinculo($1, $2)', [com, c])).rejects.toThrow(msg);
+  });
+});
+
+describe('rechazar_vinculo', () => {
+  it('borra un vínculo pendiente y anota los ids', async () => {
+    const com = await usuario(['comision']);
+    const adulto = await usuario();
+    const c = await nuevoChico('activo');
+    await vincular(adulto, c, 'pendiente');
+    await como(db, com, 'select rechazar_vinculo($1, $2)', [adulto, c]);
+    expect(await vinculo(adulto, c)).toBeUndefined();
+    expect((await actividad(com)).at(-1)).toEqual({
+      tipo: 'adulto_rechazado',
+      detalle: { adulto_id: adulto, chico_id: c },
+    });
+  });
+
+  it('falla para familia y store', async () => {
+    const adulto = await usuario();
+    const c = await nuevoChico('activo');
+    await vincular(adulto, c, 'pendiente');
+    await negadoAFamiliaYStore('select rechazar_vinculo($1, $2)', [adulto, c]);
+    expect((await vinculo(adulto, c)).estado).toBe('pendiente');
+  });
+
+  it('no rechaza un vínculo aprobado ni uno que no existe', async () => {
+    const com = await usuario(['comision']);
+    const adulto = await usuario();
+    const c = await nuevoChico('activo');
+    await vincular(adulto, c, 'aprobado');
+    const msg = 'Ese adulto no está pendiente de aprobación.';
+    await expect(como(db, com, 'select rechazar_vinculo($1, $2)', [adulto, c])).rejects.toThrow(msg);
+    await expect(como(db, com, 'select rechazar_vinculo($1, $2)', [com, c])).rejects.toThrow(msg);
+    expect((await vinculo(adulto, c)).estado).toBe('aprobado');
   });
 });
 
