@@ -1,0 +1,9 @@
+# Publica la web en EAS Hosting. Se corre a mano (desde Claude o el panel de Expo).
+name: Publicar web
+
+jobs:
+  publicar:
+    name: Publicar en EAS Hosting
+    type: deploy
+    params:
+      prod: true
