@@ -66,7 +66,7 @@ export default function Agregar() {
         <Text accessibilityRole="alert" style={styles.mensaje}>
           {listo}
         </Text>
-        <Boton texto="Volver al inicio" onPress={() => router.replace('/(familia)')} />
+        <Boton texto="Volver al inicio" onPress={() => router.replace('/familia')} />
       </Pantalla>
     );
   }
@@ -95,7 +95,7 @@ export default function Agregar() {
         </Text>
       ) : null}
       <Boton texto="Agregar chico" onPress={agregar} cargando={cargando} />
-      <Enlace texto="Volver" onPress={() => router.replace('/(familia)')} />
+      <Enlace texto="Volver" onPress={() => router.replace('/familia')} />
     </Pantalla>
   );
 }

@@ -34,7 +34,7 @@ it('sin aceptar el reglamento va a aceptar', async () => {
 it('con sesión va al inicio de su rol', async () => {
   conSesion({ roles: ['comision'] });
   await render(<Index />);
-  expect(screen.getByText('va a /(comision)')).toBeTruthy();
+  expect(screen.getByText('va a /comision')).toBeTruthy();
 });
 
 it('mientras carga no redirige', async () => {

@@ -97,11 +97,25 @@ describe('aprobar_chico', () => {
     ]);
   });
 
-  it('un admin también puede', async () => {
+  it('un admin también puede, pero solo con la verificación en dos pasos', async () => {
     const admin = await usuario(['admin']);
     const c = await nuevoChico();
-    await como(db, admin, 'select aprobar_chico($1, $2, $3)', [c, await categoria(), await tipo()]);
+    const cat = await categoria();
+    const t = await tipo();
+    await expect(como(db, admin, 'select aprobar_chico($1, $2, $3)', [c, cat, t])).rejects.toThrow('No tenés permiso para hacer esto.');
+    expect((await chico(c)).estado).toBe('pendiente');
+    await como(db, admin, 'select aprobar_chico($1, $2, $3)', [c, cat, t], 'aal2');
     expect((await chico(c)).estado).toBe('activo');
+  });
+
+  it('un admin con aal1 no lee el padrón y con aal2 sí; la comisión no cambia', async () => {
+    const admin = await usuario(['admin']);
+    const com = await usuario(['comision']);
+    await nuevoChico();
+    const leer = (u: string, aal: string) => como<{ n: number }>(db, u, 'select count(*)::int as n from chicos', [], aal);
+    expect((await leer(admin, 'aal1'))[0].n).toBe(0);
+    expect((await leer(admin, 'aal2'))[0].n).toBeGreaterThan(0);
+    expect((await leer(com, 'aal1'))[0].n).toBeGreaterThan(0);
   });
 
   it('falla para familia y store', async () => {

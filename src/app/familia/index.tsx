@@ -90,7 +90,7 @@ export default function Inicio() {
               ))}
             </View>
           )}
-          <Boton texto="Agregar chico" onPress={() => router.push('/(familia)/agregar')} />
+          <Boton texto="Agregar chico" onPress={() => router.push('/familia/agregar')} />
         </>
       )}
       <Enlace texto="Cerrar sesión" onPress={salir} />

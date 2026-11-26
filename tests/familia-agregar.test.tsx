@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import Agregar from '@/app/(familia)/agregar';
+import Agregar from '@/app/familia/agregar';
 import { supabase } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -34,7 +34,7 @@ it('carga el chico con DNI limpio y fecha ISO, y vuelve al inicio al tocar el bo
     p_fecha_nacimiento: '2016-03-05',
   });
   await fireEvent.press(screen.getByRole('button', { name: 'Volver al inicio' }));
-  expect(router.replace).toHaveBeenCalledWith('/(familia)');
+  expect(router.replace).toHaveBeenCalledWith('/familia');
 });
 
 it('si queda aprobado lo dice', async () => {

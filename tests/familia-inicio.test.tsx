@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import Inicio from '@/app/(familia)/index';
+import Inicio from '@/app/familia/index';
 import { supabase } from '@/lib/supabase';
 
 const mockSalir = jest.fn();
