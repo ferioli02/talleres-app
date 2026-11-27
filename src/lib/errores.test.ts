@@ -11,6 +11,11 @@ describe('mensajeDeError', () => {
     );
     expect(mensajeDeError({ message: 'Email not confirmed' })).toBe('Todavía no confirmaste tu mail. Revisá tu correo.');
   });
+  it('avisa cuando la verificación en dos pasos no está habilitada en Supabase', () => {
+    expect(mensajeDeError({ message: 'MFA enroll is disabled for TOTP' })).toBe(
+      'La verificación en dos pasos no está habilitada. Activala en Supabase (Authentication, Multi-Factor) y probá de nuevo.',
+    );
+  });
   it('deja pasar el mensaje de las funciones de la base (código P0001)', () => {
     expect(mensajeDeError({ message: 'No tenés permiso para hacer esto.', code: 'P0001' })).toBe(
       'No tenés permiso para hacer esto.',

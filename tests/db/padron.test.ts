@@ -41,6 +41,7 @@ async function importar(usuarioId: string, filas: unknown, confirmar: boolean) {
 
 async function chicoPorDni(d: string) {
   const { rows } = await db.query<{
+    id: string;
     nombre: string;
     apellido: string;
     fecha_nacimiento: Date;
@@ -225,11 +226,11 @@ describe('importar_padron', () => {
     ]);
   });
 
-  it('al pasar de pendiente a activo aprueba al responsable pendiente', async () => {
+  it('al pasar de pendiente a activo aprueba al responsable si sus datos coinciden con el padrón', async () => {
     const com = await usuario(['comision']);
     const adulto = await usuario();
     const d = dni();
-    await como(db, adulto, 'select cargar_chico($1, $2, $3, $4)', [d, 'Nene', 'Carga', '2015-01-01']);
+    await como(db, adulto, 'select cargar_chico($1, $2, $3, $4)', [d, 'Nene', 'GOMEZ', '2014-05-20']);
     const { rows: antes } = await db.query<{ id: string; estado: string }>(
       'select c.id, v.estado from chicos c join vinculos v on v.chico_id = c.id and v.es_responsable where c.dni = $1',
       [d],
@@ -242,6 +243,36 @@ describe('importar_padron', () => {
     expect(rows).toEqual([{ estado: 'aprobado' }]);
     expect((await pend()).map((x) => x.chico_id)).not.toContain(antes[0].id);
     expect(await actividad(com)).toContainEqual({ tipo: 'chico_aprobado', detalle: { chico_id: antes[0].id, origen: 'padron' } });
+  });
+
+  it('si los datos del responsable no coinciden con el padrón, sigue pendiente para la comisión', async () => {
+    const com = await usuario(['comision']);
+    const extrano = await usuario();
+    const d = dni();
+    await como(db, extrano, 'select cargar_chico($1, $2, $3, $4)', [d, 'Nene', 'Inventado', '2015-01-01']);
+    await importar(com, [fila({ dni: d })], true);
+    const c = await chicoPorDni(d);
+    const { rows } = await db.query<{ estado: string; datos_coinciden: boolean | null }>(
+      'select estado, datos_coinciden from vinculos where chico_id = $1',
+      [c.id],
+    );
+    expect(rows).toEqual([{ estado: 'pendiente', datos_coinciden: false }]);
+    const pend = await como<{ chico_id: string }>(db, com, 'select chico_id from pendientes()');
+    expect(pend.map((x) => x.chico_id)).toContain(c.id);
+    const visto = await como<{ nombre: string | null; numero_socio: number | null }>(
+      db,
+      extrano,
+      'select nombre, numero_socio from mis_chicos() where chico_id = $1',
+      [c.id],
+    );
+    expect(visto).toEqual([{ nombre: null, numero_socio: null }]);
+    const familia = await usuario();
+    await como(db, familia, 'select cargar_chico($1, $2, $3, $4)', [d, 'Ana', 'Gómez', '2014-05-20']);
+    const { rows: resp } = await db.query<{ adulto_id: string }>(
+      'select adulto_id from vinculos where chico_id = $1 and es_responsable',
+      [c.id],
+    );
+    expect(resp).toEqual([{ adulto_id: familia }]);
   });
 
   it('un número de socio repetido dentro del archivo es error en la segunda fila', async () => {

@@ -1,16 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import Inicio from '@/app/familia/index';
 import { supabase } from '@/lib/supabase';
 
 const mockSalir = jest.fn();
 let mockNombre = 'Ana';
+let mockFoco = () => {};
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock('@/lib/sesion', () => ({ useSesion: () => ({ nombre: mockNombre, salir: mockSalir }) }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
-  useFocusEffect: (f: () => void) => require('react').useEffect(f, []),
+  useFocusEffect: (f: () => void) => {
+    mockFoco = f;
+    require('react').useEffect(f, []);
+  },
 }));
 
 const rpc = jest.mocked(supabase.rpc);
@@ -83,4 +87,15 @@ it('si el nombre es un mail saluda solo con Hola', async () => {
   await render(<Inicio />);
   expect(await screen.findByText('Hola')).toBeTruthy();
   expect(screen.queryByText(/@/)).toBeNull();
+});
+
+it('si una respuesta vieja llega después de la nueva, se queda con la nueva', async () => {
+  let resolverVieja: (v: unknown) => void = () => {};
+  rpc.mockReturnValueOnce(new Promise((r) => (resolverVieja = r)) as never);
+  await render(<Inicio />);
+  rpc.mockResolvedValueOnce({ data: [], error: null } as never);
+  await act(async () => mockFoco());
+  await act(async () => resolverVieja({ data: [fila({ nombre: 'Viejo' })], error: null }));
+  expect(screen.getByText('Todavía no cargaste a ningún chico.')).toBeTruthy();
+  expect(screen.queryByText('Viejo A')).toBeNull();
 });

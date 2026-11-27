@@ -200,3 +200,10 @@ it('las tablas, secuencias y funciones nuevas arrancan cerradas', async () => {
   await expect(como(db, u, 'select despues_fn()')).rejects.toThrow(/permission denied/);
   await expect(como(db, null, 'select despues_fn()')).rejects.toThrow(/permission denied/);
 });
+
+it('chicos tiene índices por categoría y tipo de cuota', async () => {
+  const { rows } = await db.query<{ indexdef: string }>(`select indexdef from pg_indexes where tablename = 'chicos'`);
+  const defs = rows.map((r) => r.indexdef).join('\n');
+  expect(defs).toMatch(/\(categoria_id\)/);
+  expect(defs).toMatch(/\(tipo_cuota_id\)/);
+});
