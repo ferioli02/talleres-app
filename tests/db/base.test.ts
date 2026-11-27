@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 
-import { como, crearUsuario, nuevaBase } from './harness';
+import { como, crearUsuario, insertarChico, nuevaBase } from './harness';
 
 let db: PGlite;
 
@@ -13,12 +13,7 @@ afterAll(async () => {
 });
 
 async function nuevoChico(dni: string, estado = 'activo') {
-  const { rows } = await db.query<{ id: string; numero_socio: number }>(
-    `insert into chicos (dni, nombre, apellido, fecha_nacimiento, estado)
-     values ($1, 'Juan', 'Pérez', '2015-03-01', $2) returning id, numero_socio`,
-    [dni, estado],
-  );
-  return rows[0];
+  return insertarChico(db, dni, { estado });
 }
 
 async function vincular(adulto: string, chico: string, estado: string, esResponsable = false) {
@@ -81,7 +76,7 @@ it('un segundo adulto pendiente no ve al chico', async () => {
 it('nadie escribe tablas directo', async () => {
   const c = await crearUsuario(db, { email: 'comision@test.com', roles: ['comision'] });
   await expect(
-    como(db, c, `insert into chicos (dni, nombre, apellido, fecha_nacimiento) values ('33333333', 'A', 'B', '2015-01-01')`),
+    como(db, c, `insert into chicos (nombre, apellido) values ('A', 'B')`),
   ).rejects.toThrow(/permission denied/);
   await expect(como(db, c, `update roles set rol = 'admin'`)).rejects.toThrow(/permission denied/);
   await expect(como(db, c, 'delete from vinculos')).rejects.toThrow(/permission denied/);

@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 
-import { como as comoBase, crearUsuario, nuevaBase } from './harness';
+import { como as comoBase, crearUsuario, insertarChico as insertarChicoBase, nuevaBase } from './harness';
 
 // Comisión y admin entran con la verificación en dos pasos; las pruebas que necesitan aal1 lo pasan explícito.
 const como = <T>(db: PGlite, u: string | null, sql: string, params: unknown[] = [], aal = 'aal2') => comoBase<T>(db, u, sql, params, aal);
@@ -52,7 +52,7 @@ async function chicoPorDni(d: string) {
     tipo_cuota_id: number | null;
     numero_socio: number;
     estado: string;
-  }>('select * from chicos where dni = $1', [d]);
+  }>('select *, descifrar(fecha_cifrada)::date as fecha_nacimiento from chicos where dni_huella = huella_dni($1)', [d]);
   return rows[0];
 }
 
@@ -71,11 +71,7 @@ async function tipo(activo = true) {
 }
 
 async function insertarChico(d: string, estado: string, socio?: number) {
-  await db.query(
-    `insert into chicos (dni, nombre, apellido, fecha_nacimiento, estado, numero_socio)
-     values ($1, 'Viejo', 'Nombre', '2010-01-01', $2, coalesce($3::int, nextval('numero_socio_seq')))`,
-    [d, estado, socio ?? null],
-  );
+  await insertarChicoBase(db, d, { nombre: 'Viejo', apellido: 'Nombre', fecha: '2010-01-01', estado, socio: socio ?? null });
 }
 
 async function actividad(actor: string) {
@@ -235,7 +231,7 @@ describe('importar_padron', () => {
     const d = dni();
     await como(db, adulto, 'select cargar_chico($1, $2, $3, $4)', [d, 'Nene', 'GOMEZ', '2014-05-20']);
     const { rows: antes } = await db.query<{ id: string; estado: string }>(
-      'select c.id, v.estado from chicos c join vinculos v on v.chico_id = c.id and v.es_responsable where c.dni = $1',
+      'select c.id, v.estado from chicos c join vinculos v on v.chico_id = c.id and v.es_responsable where c.dni_huella = huella_dni($1)',
       [d],
     );
     expect(antes[0].estado).toBe('pendiente');
@@ -327,11 +323,18 @@ describe('importar_padron', () => {
       await expect(importar(u, [fila()], true)).rejects.toThrow(SIN_PERMISO);
     }
   });
+  it('un DNI tapado (de un Excel exportado por la comisión) da un error que lo explica', async () => {
+    const com = await usuario(['comision']);
+    const r = await importar(com, [fila({ dni: '**.***.123' }), fila({ dni: '12*45678' }), fila()], false);
+    const motivo = 'El DNI está tapado. Para importar, usá un Excel con los DNI completos.';
+    expect(r.errores).toEqual([{ fila: 1, motivo }, { fila: 2, motivo }]);
+    expect(r.nuevos).toBe(1);
+  });
 });
 
 describe('exportar_padron', () => {
   it('lista todos los estados con categoría y tipo, ordenados por apellido y nombre', async () => {
-    const com = await usuario(['comision']);
+    const com = await usuario(['admin']);
     const cat = await categoria();
     const t = await tipo();
     const apellido = `Zzexp${++n}`;
@@ -347,7 +350,7 @@ describe('exportar_padron', () => {
       ],
       true,
     );
-    await db.query("update chicos set estado = 'baja' where dni = $1", [c]);
+    await db.query("update chicos set estado = 'baja' where dni_huella = huella_dni($1)", [c]);
     const rows = await como<{ dni: string; apellido: string; nombre: string; categoria: string | null; tipo_cuota: string | null; estado: string }>(
       db,
       com,
@@ -362,10 +365,24 @@ describe('exportar_padron', () => {
     expect(orden).toEqual([...orden].sort((x, y) => x.localeCompare(y, 'en')));
   });
 
-  it('anota la exportación en actividad', async () => {
+  it('la comisión recibe el DNI tapado; el admin, completo; las dos quedan anotadas', async () => {
+    const d = dni();
     const com = await usuario(['comision']);
-    await como(db, com, 'select * from exportar_padron()');
-    expect(await actividad(com)).toEqual([{ tipo: 'padron_exportado', detalle: {} }]);
+    const adm = await usuario(['admin']);
+    await importar(com, [fila({ dni: d, apellido: `Zztapa${++n}` })], true);
+    const tapados = await como<{ dni: string }>(db, com, 'select dni from exportar_padron()');
+    expect(tapados.map((x) => x.dni)).toContain(`**.***.${d.slice(-3)}`);
+    expect(tapados.map((x) => x.dni)).not.toContain(d);
+    expect(tapados.every((x) => /^\*\*\.\*\*\*\.\d{3}$/.test(x.dni))).toBe(true);
+    const completos = await como<{ dni: string }>(db, adm, 'select dni from exportar_padron()');
+    expect(completos.map((x) => x.dni)).toContain(d);
+    expect((await actividad(com)).at(-1)).toEqual({ tipo: 'padron_exportado', detalle: { dni_completo: false } });
+    expect(await actividad(adm)).toEqual([{ tipo: 'padron_exportado', detalle: { dni_completo: true } }]);
+  });
+
+  it('el admin sin verificación en dos pasos no exporta', async () => {
+    const adm = await usuario(['admin']);
+    await expect(como(db, adm, 'select * from exportar_padron()', [], 'aal1')).rejects.toThrow(SIN_PERMISO);
   });
 
   it('falla para familia y store', async () => {
@@ -374,4 +391,16 @@ describe('exportar_padron', () => {
       await expect(como(db, u, 'select * from exportar_padron()')).rejects.toThrow(SIN_PERMISO);
     }
   });
+});
+
+it('en una base nueva, el primer socio importado es el número 1', async () => {
+  const limpia = await nuevaBase();
+  try {
+    const com = await crearUsuario(limpia, { email: 'primer@test.com', roles: ['comision'] });
+    await comoBase(limpia, com, 'select importar_padron($1, true)', [JSON.stringify([fila(), fila()])], 'aal2');
+    const { rows } = await limpia.query<{ n: number }>('select numero_socio as n from chicos order by n');
+    expect(rows.map((r) => r.n)).toEqual([1, 2]);
+  } finally {
+    await limpia.close();
+  }
 });

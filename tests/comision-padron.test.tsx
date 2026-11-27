@@ -8,7 +8,7 @@ jest.mock('@/lib/excel-web', () => ({ descargarExcel: jest.fn(), leerExcel: jest
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: (f: () => void) => require('react').useEffect(f, []) }));
 
 const fila = (i: number, o: object = {}) => ({
-  id: `id${i}`, numero_socio: i, apellido: `Apellido${i}`, nombre: 'N', estado: 'activo', categorias: { nombre: '2016' }, tipos_cuota: { nombre: 'Común', monto: 1000 }, ...o,
+  id: `id${i}`, numero_socio: i, apellido: `Apellido${i}`, nombre: 'N', dni_final: '123', estado: 'activo', categorias: { nombre: '2016' }, tipos_cuota: { nombre: 'Común', monto: 1000 }, ...o,
 });
 
 function conPaginas(paginas: unknown[][]) {
@@ -36,9 +36,67 @@ it('el buscador filtra las filas', async () => {
   conPaginas([[fila(1, { apellido: 'Pérez' }), fila(2, { apellido: 'Gómez' })]]);
   await render(<Padron />);
   await screen.findByText('Pérez, N');
-  await fireEvent.changeText(screen.getByLabelText('Buscar por apellido, nombre o número de socio'), 'gomez');
+  await fireEvent.changeText(screen.getByLabelText('Buscar por apellido, nombre, número de socio o DNI'), 'gomez');
   expect(screen.queryByText('Pérez, N')).toBeNull();
   expect(screen.getByText('Gómez, N')).toBeTruthy();
+});
+
+it('muestra el DNI tapado', async () => {
+  conPaginas([[fila(1, { dni_final: '456' })]]);
+  await render(<Padron />);
+  expect(await screen.findByText('**.***.456')).toBeTruthy();
+});
+
+it('si el buscador no encuentra a nadie lo dice', async () => {
+  conPaginas([[fila(1, { apellido: 'Pérez' })]]);
+  await render(<Padron />);
+  await screen.findByText('Pérez, N');
+  await fireEvent.changeText(screen.getByLabelText('Buscar por apellido, nombre, número de socio o DNI'), 'zzz');
+  expect(screen.getByText('No hay chicos que coincidan.')).toBeTruthy();
+});
+
+describe('buscar por DNI', () => {
+  const buscador = () => screen.getByLabelText('Buscar por apellido, nombre, número de socio o DNI');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    conPaginas([[fila(1, { apellido: 'Pérez' }), fila(2, { apellido: 'Gómez' })]]);
+  });
+
+  it('con 7 u 8 números busca el DNI completo en la base y muestra ese socio', async () => {
+    jest.mocked(supabase.rpc).mockResolvedValue({ data: 'id2', error: null } as never);
+    await render(<Padron />);
+    await screen.findByText('Pérez, N');
+    await fireEvent.changeText(buscador(), '12.345.678');
+    await waitFor(() => expect(screen.queryByText('Pérez, N')).toBeNull());
+    expect(supabase.rpc).toHaveBeenCalledWith('buscar_chico_por_dni', { p_dni: '12345678' });
+    expect(screen.getByText('Gómez, N')).toBeTruthy();
+  });
+
+  it('si ningún socio tiene ese DNI lo dice', async () => {
+    jest.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
+    await render(<Padron />);
+    await screen.findByText('Pérez, N');
+    await fireEvent.changeText(buscador(), '1234567');
+    expect(await screen.findByText('No hay chicos que coincidan.')).toBeTruthy();
+    expect(screen.queryByText('Gómez, N')).toBeNull();
+  });
+
+  it('si la búsqueda falla muestra el error', async () => {
+    jest.mocked(supabase.rpc).mockResolvedValue({ data: null, error: { message: 'No tenés permiso para hacer esto.', code: 'P0001' } } as never);
+    await render(<Padron />);
+    await screen.findByText('Pérez, N');
+    await fireEvent.changeText(buscador(), '12345678');
+    expect(await screen.findByText('No tenés permiso para hacer esto.')).toBeTruthy();
+  });
+
+  it('con menos números busca por número de socio sin ir a la base', async () => {
+    await render(<Padron />);
+    await screen.findByText('Pérez, N');
+    await fireEvent.changeText(buscador(), '2');
+    expect(screen.getByText('Gómez, N')).toBeTruthy();
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
 });
 
 it('si falla muestra el error y Reintentar', async () => {

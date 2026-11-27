@@ -1,17 +1,23 @@
 /// <reference types="node" />
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 const migraciones = join(__dirname, '../../supabase/migrations');
 
-export async function nuevaBase(): Promise<PGlite> {
-  const db = new PGlite();
+// Con antesDe, se frena antes de esa migración (para probar cómo migra datos que ya existen).
+export async function nuevaBase(antesDe?: string): Promise<PGlite> {
+  const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(readFileSync(join(__dirname, 'supabase-stub.sql'), 'utf8'));
-  for (const archivo of readdirSync(migraciones).sort()) {
-    await db.exec(readFileSync(join(migraciones, archivo), 'utf8'));
-  }
+  await aplicarMigraciones(db, '', antesDe);
   return db;
+}
+
+export async function aplicarMigraciones(db: PGlite, desde: string, antesDe = '\uffff') {
+  for (const archivo of readdirSync(migraciones).sort()) {
+    if (archivo >= desde && archivo < antesDe) await db.exec(readFileSync(join(migraciones, archivo), 'utf8'));
+  }
 }
 
 export async function crearUsuario(
@@ -40,4 +46,19 @@ export async function como<T>(db: PGlite, usuarioId: string | null, sql: string,
     const { rows } = await tx.query<T>(sql, params);
     return rows;
   });
+}
+
+// Como superusuario: DNI y fecha se guardan cifrados con las mismas funciones que usa la base.
+export async function insertarChico(
+  db: PGlite,
+  dni: string,
+  { nombre = 'Juan', apellido = 'Pérez', fecha = '2015-03-01', estado = 'activo', socio = null as number | null } = {},
+): Promise<{ id: string; numero_socio: number }> {
+  const { rows } = await db.query<{ id: string; numero_socio: number }>(
+    `insert into chicos (dni_cifrado, dni_huella, dni_final, nombre, apellido, fecha_cifrada, estado, numero_socio)
+     values (cifrar($1), huella_dni($1), right($1, 3), $2, $3, cifrar($4), $5, coalesce($6::int, nextval('numero_socio_seq')))
+     returning id, numero_socio`,
+    [dni, nombre, apellido, fecha, estado, socio],
+  );
+  return rows[0];
 }

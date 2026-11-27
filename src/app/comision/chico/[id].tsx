@@ -27,24 +27,26 @@ function fecha(iso: string) {
 export default function DetalleChico() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const leer = useCallback(async () => {
-    const [c, v, t] = await Promise.all([
+    // DNI (tapado) y fecha vienen descifrados de la base; las columnas cifradas no se leen.
+    const [c, d, v, t] = await Promise.all([
       supabase
         .from('chicos')
-        .select('id, dni, nombre, apellido, fecha_nacimiento, numero_socio, estado, tipo_cuota_id, categorias(nombre), tipos_cuota(nombre, monto)')
+        .select('id, nombre, apellido, numero_socio, estado, tipo_cuota_id, categorias(nombre), tipos_cuota(nombre, monto)')
         .eq('id', id)
         .maybeSingle(),
+      supabase.rpc('detalle_chico', { p_chico: id }).maybeSingle(),
       supabase.from('vinculos').select('adulto_id, es_responsable, estado, datos_coinciden').eq('chico_id', id),
       supabase.from('tipos_cuota').select('id, nombre').eq('activo', true).order('nombre'),
     ]);
-    const error = c.error ?? v.error ?? t.error;
+    const error = c.error ?? d.error ?? v.error ?? t.error;
     if (error) return { data: null, error };
-    if (!c.data) return { data: null, error: { message: 'Ese chico no existe.', code: 'P0001' } };
+    if (!c.data || !d.data) return { data: null, error: { message: 'Ese chico no existe.', code: 'P0001' } };
     const vinculos = v.data as Omit<Adulto, 'nombre'>[];
     const p = vinculos.length ? await supabase.from('perfiles').select('id, nombre').in('id', vinculos.map((x) => x.adulto_id)) : { data: [], error: null };
     if (p.error) return { data: null, error: p.error };
     const nombres = new Map((p.data as { id: string; nombre: string }[]).map((x) => [x.id, x.nombre]));
     const adultos = vinculos.map((x) => ({ ...x, nombre: nombres.get(x.adulto_id) ?? 'Sin nombre' }));
-    return { data: { chico: c.data as unknown as Detalle, adultos, tipos: t.data as Datos['tipos'] }, error: null };
+    return { data: { chico: { ...(c.data as object), ...(d.data as object) } as Detalle, adultos, tipos: t.data as Datos['tipos'] }, error: null };
   }, [id]);
 
   const { datos, error, recargar } = useCarga<Datos>(leer);

@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 
-import { como, crearUsuario, nuevaBase } from './harness';
+import { como, crearUsuario, insertarChico, nuevaBase } from './harness';
 
 let db: PGlite;
 
@@ -15,12 +15,7 @@ afterAll(async () => {
 type Resultado = { chico_id: string; estado: string };
 
 async function nuevoChico(dni: string, estado = 'activo', fecha = '2015-03-01') {
-  const { rows } = await db.query<{ id: string }>(
-    `insert into chicos (dni, nombre, apellido, fecha_nacimiento, estado)
-     values ($1, 'Juan', 'Pérez', $2, $3) returning id`,
-    [dni, fecha, estado],
-  );
-  return rows[0].id;
+  return (await insertarChico(db, dni, { estado, fecha })).id;
 }
 
 async function vincular(adulto: string, chico: string, estado: string, esResponsable = false) {
@@ -349,12 +344,7 @@ it('pendientes: las filas de chico traen datos_coinciden null', async () => {
 });
 
 async function chicoConApellido(dni: string, apellido: string, estado = 'activo') {
-  const { rows } = await db.query<{ id: string }>(
-    `insert into chicos (dni, nombre, apellido, fecha_nacimiento, estado)
-     values ($1, 'Juan', $2, '2015-03-01', $3) returning id`,
-    [dni, apellido, estado],
-  );
-  return rows[0].id;
+  return (await insertarChico(db, dni, { apellido, estado })).id;
 }
 
 it('datos que coinciden desplazan al responsable pendiente con datos que no coincidían', async () => {

@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 
-import { como as comoBase, crearUsuario, nuevaBase } from './harness';
+import { como as comoBase, crearUsuario, insertarChico, nuevaBase } from './harness';
 
 // Comisión y admin entran con la verificación en dos pasos; las pruebas que necesitan aal1 lo pasan explícito.
 const como = <T>(db: PGlite, u: string | null, sql: string, params: unknown[] = [], aal = 'aal2') => comoBase<T>(db, u, sql, params, aal);
@@ -23,12 +23,7 @@ function usuario(roles: string[] = []) {
 }
 
 async function nuevoChico(estado = 'pendiente') {
-  const { rows } = await db.query<{ id: string }>(
-    `insert into chicos (dni, nombre, apellido, fecha_nacimiento, estado)
-     values ($1, 'Juan', 'Pérez', '2015-03-01', $2) returning id`,
-    [String(50000000 + ++n), estado],
-  );
-  return rows[0].id;
+  return (await insertarChico(db, String(50000000 + ++n), { estado })).id;
 }
 
 async function vincular(adulto: string, chico: string, estado: string, esResponsable = false) {

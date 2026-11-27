@@ -13,7 +13,7 @@ jest.mock('expo-router', () => ({
 const rpc = jest.mocked(supabase.rpc);
 
 const chico = {
-  id: 'c1', dni: '45123456', nombre: 'Juan', apellido: 'Pérez', fecha_nacimiento: '2016-03-05', numero_socio: 7, estado: 'activo', tipo_cuota_id: 5,
+  id: 'c1', nombre: 'Juan', apellido: 'Pérez', numero_socio: 7, estado: 'activo', tipo_cuota_id: 5,
   categorias: { nombre: '2016' }, tipos_cuota: { nombre: 'Común', monto: 12345 },
 };
 const vinculos = [
@@ -31,7 +31,19 @@ beforeEach(() => {
     for (const m of ['eq', 'in', 'order', 'maybeSingle']) consulta[m] = () => consulta;
     return { select: () => consulta };
   }) as never);
-  rpc.mockResolvedValue({ data: null, error: null } as never);
+  rpc.mockImplementation(((f: string) =>
+    f === 'detalle_chico'
+      ? { maybeSingle: () => Promise.resolve({ data: { dni: '**.***.456', fecha_nacimiento: '2016-03-05' }, error: null }) }
+      : Promise.resolve({ data: null, error: null })) as never);
+});
+
+const acciones = () => rpc.mock.calls.filter(([f]) => f !== 'detalle_chico');
+
+it('muestra el DNI tapado y la fecha que trae detalle_chico', async () => {
+  await render(<Detalle />);
+  expect(await screen.findByText('**.***.456')).toBeTruthy();
+  expect(screen.getByText('05/03/2016')).toBeTruthy();
+  expect(rpc).toHaveBeenCalledWith('detalle_chico', { p_chico: 'c1' });
 });
 
 it('muestra los adultos con el responsable marcado', async () => {
@@ -46,15 +58,15 @@ it('muestra los adultos con el responsable marcado', async () => {
 it('dar de baja pide confirmación y llama una sola vez', async () => {
   await render(<Detalle />);
   await fireEvent.press(await screen.findByRole('button', { name: 'Dar de baja a Juan Pérez' }));
-  expect(rpc).not.toHaveBeenCalled();
+  expect(acciones()).toEqual([]);
   await fireEvent.press(screen.getByRole('button', { name: 'Confirmar: Dar de baja a Juan Pérez' }));
   await waitFor(() => expect(rpc).toHaveBeenCalledWith('dar_de_baja', { p_chico: 'c1' }));
-  expect(rpc).toHaveBeenCalledTimes(1);
+  expect(acciones()).toHaveLength(1);
 });
 
 it('cambiar el tipo sin elegir otro avisa', async () => {
   await render(<Detalle />);
   await fireEvent.press(await screen.findByRole('button', { name: 'Cambiar tipo de cuota' }));
   expect(screen.getByText('Elegí un tipo de cuota.')).toBeTruthy();
-  expect(rpc).not.toHaveBeenCalled();
+  expect(acciones()).toEqual([]);
 });

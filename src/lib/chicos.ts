@@ -12,3 +12,8 @@ export type Chico = {
   categorias: { nombre: string } | null;
   tipos_cuota: { nombre: string; monto: number } | null;
 };
+
+// El DNI completo no se muestra: solo los últimos 3 números.
+export function dniTapado(final: string): string {
+  return `**.***.${final}`;
+}
