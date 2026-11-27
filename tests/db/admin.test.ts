@@ -222,12 +222,12 @@ describe('bloquear_usuario', () => {
   it('el bloqueado pierde es_comision() y no puede usar funciones de comisión', async () => {
     const admin = await usuario(['admin']);
     const com = await usuario(['comision']);
-    expect((await como<{ ok: boolean }>(db, com, 'select es_comision() as ok'))[0].ok).toBe(true);
+    expect((await comoAdmin<{ ok: boolean }>(com, 'select es_comision() as ok'))[0].ok).toBe(true);
     await comoAdmin(admin, 'select bloquear_usuario($1, true)', [com]);
-    expect((await como<{ ok: boolean }>(db, com, 'select es_comision() as ok'))[0].ok).toBe(false);
-    await expect(como(db, com, 'select * from pendientes()')).rejects.toThrow(SIN_PERMISO);
+    expect((await comoAdmin<{ ok: boolean }>(com, 'select es_comision() as ok'))[0].ok).toBe(false);
+    await expect(comoAdmin(com, 'select * from pendientes()')).rejects.toThrow(SIN_PERMISO);
     await comoAdmin(admin, 'select bloquear_usuario($1, false)', [com]);
-    expect((await como<{ ok: boolean }>(db, com, 'select es_comision() as ok'))[0].ok).toBe(true);
+    expect((await comoAdmin<{ ok: boolean }>(com, 'select es_comision() as ok'))[0].ok).toBe(true);
   });
 
   it('falla para familia, store y comisión', async () => {

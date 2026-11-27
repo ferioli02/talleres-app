@@ -70,9 +70,9 @@ it('un admin sin rol de comisión pasa por la verificación en dos pasos y ve el
   expect(screen.getByRole('link', { name: 'Administración' })).toBeTruthy();
 });
 
-it('la comisión común no pasa por dos pasos ni ve Administración', async () => {
+it('la comisión común también pasa por dos pasos, pero no ve Administración', async () => {
   sesion(['comision']);
   await render(<Layout />);
-  expect(screen.queryByText('pide dos pasos')).toBeNull();
+  expect(screen.getByText('pide dos pasos')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Administración' })).toBeNull();
 });

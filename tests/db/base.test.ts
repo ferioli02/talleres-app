@@ -103,7 +103,7 @@ it('actividad no se edita ni se borra', async () => {
     /permission denied/,
   );
   await expect(como(db, admin, 'delete from actividad where id = $1', [id])).rejects.toThrow(/permission denied/);
-  expect(await como(db, c, 'select id from actividad where id = $1', [id])).toEqual([{ id }]);
+  expect(await como(db, c, 'select id from actividad where id = $1', [id], 'aal2')).toEqual([{ id }]);
   expect(await como(db, familia, 'select id from actividad where id = $1', [id])).toEqual([]);
   for (const sql of [`update actividad set tipo = 'x'`, 'delete from actividad', 'truncate actividad']) {
     await expect(

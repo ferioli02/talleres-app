@@ -1,6 +1,9 @@
 import type { PGlite } from '@electric-sql/pglite';
 
-import { como, crearUsuario, nuevaBase } from './harness';
+import { como as comoBase, crearUsuario, nuevaBase } from './harness';
+
+// Comisión y admin entran con la verificación en dos pasos; las pruebas que necesitan aal1 lo pasan explícito.
+const como = <T>(db: PGlite, u: string | null, sql: string, params: unknown[] = [], aal = 'aal2') => comoBase<T>(db, u, sql, params, aal);
 
 let db: PGlite;
 let n = 0;
@@ -102,20 +105,22 @@ describe('aprobar_chico', () => {
     const c = await nuevoChico();
     const cat = await categoria();
     const t = await tipo();
-    await expect(como(db, admin, 'select aprobar_chico($1, $2, $3)', [c, cat, t])).rejects.toThrow('No tenés permiso para hacer esto.');
+    await expect(como(db, admin, 'select aprobar_chico($1, $2, $3)', [c, cat, t], 'aal1')).rejects.toThrow('No tenés permiso para hacer esto.');
     expect((await chico(c)).estado).toBe('pendiente');
     await como(db, admin, 'select aprobar_chico($1, $2, $3)', [c, cat, t], 'aal2');
     expect((await chico(c)).estado).toBe('activo');
   });
 
-  it('un admin con aal1 no lee el padrón y con aal2 sí; la comisión no cambia', async () => {
+  it('admin y comisión con aal1 no leen el padrón y con aal2 sí', async () => {
     const admin = await usuario(['admin']);
     const com = await usuario(['comision']);
     await nuevoChico();
     const leer = (u: string, aal: string) => como<{ n: number }>(db, u, 'select count(*)::int as n from chicos', [], aal);
     expect((await leer(admin, 'aal1'))[0].n).toBe(0);
     expect((await leer(admin, 'aal2'))[0].n).toBeGreaterThan(0);
-    expect((await leer(com, 'aal1'))[0].n).toBeGreaterThan(0);
+    expect((await leer(com, 'aal1'))[0].n).toBe(0);
+    expect((await leer(com, 'aal2'))[0].n).toBeGreaterThan(0);
+    await expect(como(db, com, 'select * from pendientes()', [], 'aal1')).rejects.toThrow('No tenés permiso para hacer esto.');
   });
 
   it('falla para familia y store', async () => {

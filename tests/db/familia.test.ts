@@ -327,10 +327,11 @@ it('PRD 23: fecha equivocada del padrón, la comisión ve datos_coinciden = fals
     com,
     'select tipo, adulto_id, datos_coinciden from pendientes() where chico_id = $1',
     [chico],
+    'aal2',
   );
   expect(filas).toEqual([{ tipo: 'adulto', adulto_id: u, datos_coinciden: false }]);
 
-  await como(db, com, 'select aprobar_vinculo($1, $2)', [u, chico]);
+  await como(db, com, 'select aprobar_vinculo($1, $2)', [u, chico], 'aal2');
   const despues = await como<{ apellido: string; estado_vinculo: string; es_responsable: boolean }>(
     db,
     u,
@@ -343,7 +344,7 @@ it('pendientes: las filas de chico traen datos_coinciden null', async () => {
   const com = await crearUsuario(db, { email: 'fcom2@test.com', roles: ['comision'] });
   const u = await crearUsuario(db, { email: 'fpcn@test.com' });
   const r = await cargar(u, '50000007', ['Ana', 'Gómez', '2016-05-05']);
-  const filas = await como(db, com, 'select tipo, datos_coinciden from pendientes() where chico_id = $1', [r.chico_id]);
+  const filas = await como(db, com, 'select tipo, datos_coinciden from pendientes() where chico_id = $1', [r.chico_id], 'aal2');
   expect(filas).toEqual([{ tipo: 'chico', datos_coinciden: null }]);
 });
 

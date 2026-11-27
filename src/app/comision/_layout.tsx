@@ -54,9 +54,9 @@ function Menu() {
 
 export default function Layout() {
   const { width, height } = useWindowDimensions();
-  const { usuarioId, roles } = useSesion();
+  const { usuarioId } = useSesion();
   const ancho = width >= 720;
-  // Un admin que entra como comisión también necesita la verificación en dos pasos (la base la exige).
+  // Comisión y admin pasan por la verificación en dos pasos (la base la exige). Con otra cuenta se revisa de cero.
   const pagina = (
     <ScrollView style={styles.fondo} contentContainerStyle={[styles.pagina, { minHeight: height }, ancho ? styles.estirar : null]}>
       <Menu />
@@ -69,7 +69,7 @@ export default function Layout() {
   );
   return (
     <Acceso roles={['comision', 'admin']}>
-      {roles.includes('admin') && !roles.includes('comision') ? <DosPasos key={usuarioId ?? ''}>{pagina}</DosPasos> : pagina}
+      <DosPasos key={usuarioId ?? ''}>{pagina}</DosPasos>
     </Acceso>
   );
 }

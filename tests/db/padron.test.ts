@@ -1,6 +1,9 @@
 import type { PGlite } from '@electric-sql/pglite';
 
-import { como, crearUsuario, nuevaBase } from './harness';
+import { como as comoBase, crearUsuario, nuevaBase } from './harness';
+
+// Comisión y admin entran con la verificación en dos pasos; las pruebas que necesitan aal1 lo pasan explícito.
+const como = <T>(db: PGlite, u: string | null, sql: string, params: unknown[] = [], aal = 'aal2') => comoBase<T>(db, u, sql, params, aal);
 
 let db: PGlite;
 let n = 0;
