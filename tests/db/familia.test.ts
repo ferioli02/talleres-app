@@ -209,12 +209,23 @@ it('7. valida nombre, apellido y fecha de nacimiento', async () => {
   await expect(cargar(u, '40000002', [largo, 'Gómez', '2016-05-05'])).rejects.toThrow('Revisá el nombre y el apellido.');
   await expect(cargar(u, '40000002', ['Ana', largo, '2016-05-05'])).rejects.toThrow('Revisá el nombre y el apellido.');
   await expect(cargar(u, '40000002', ['Ana', 'Gómez', '2999-01-01'])).rejects.toThrow('Revisá la fecha de nacimiento.');
-  await expect(cargar(u, '40000002', ['Ana', 'Gómez', '1990-01-01'])).rejects.toThrow('Revisá la fecha de nacimiento.');
+  const hace = async (anios: number) =>
+    (await db.query<{ d: string }>(`select to_char(current_date - interval '${anios} years', 'YYYY-MM-DD') as d`)).rows[0].d;
+  await expect(cargar(u, '40000002', ['Ana', 'Gómez', await hace(101)])).rejects.toThrow('Revisá la fecha de nacimiento.');
+  await cargar(u, '40000003', ['Don', 'Gómez', await hace(99)]);
   const r = await cargar(u, '40000002', ['  Ana ', ' Gómez  ', '2016-05-05']);
   const { rows } = await db.query<{ nombre: string; apellido: string }>('select nombre, apellido from chicos where id = $1', [
     r.chico_id,
   ]);
   expect(rows).toEqual([{ nombre: 'Ana', apellido: 'Gómez' }]);
+});
+
+it('un adulto de 40 años que se carga a sí mismo con sus datos queda aprobado y responsable si está en el padrón', async () => {
+  const u = await crearUsuario(db, { email: 'fadulto@test.com' });
+  const { rows } = await db.query<{ d: string }>(`select to_char(current_date - interval '40 years', 'YYYY-MM-DD') as d`);
+  const chico = await nuevoChico('43000001', 'activo', rows[0].d);
+  expect(await cargar(u, '43000001', ['Juan', 'Pérez', rows[0].d])).toEqual({ chico_id: chico, estado: 'aprobado' });
+  expect(await vinculo(u, chico)).toEqual([{ estado: 'aprobado', es_responsable: true }]);
 });
 
 it('tope de 5 vínculos nuevos por día; los ya vinculados no cuentan', async () => {

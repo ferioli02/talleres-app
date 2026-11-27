@@ -199,19 +199,26 @@ describe('importar_padron', () => {
     expect(r.errores).toEqual(malos.map((_, i) => ({ fila: i + 1, motivo: 'Número de socio inválido.' })));
   });
 
-  it('la fecha de nacimiento tiene que estar entre hace 25 años y hoy', async () => {
+  it('la fecha de nacimiento tiene que estar entre hace 100 años y hoy', async () => {
     const com = await usuario(['comision']);
     const f = (sql: string) => db.query<{ d: string }>(`select to_char(${sql}, 'YYYY-MM-DD') as d`).then((x) => x.rows[0].d);
     const mañana = await f("current_date + 1");
-    const vieja = await f("current_date - interval '25 years' - interval '1 day'");
-    const limite = await f("current_date - interval '25 years'");
+    const vieja = await f("current_date - interval '100 years' - interval '1 day'");
+    const limite = await f("current_date - interval '100 years'");
     const hoy = await f('current_date');
+    const adulto = await f("current_date - interval '40 years'");
     const r = await importar(
       com,
-      [fila({ fecha_nacimiento: mañana }), fila({ fecha_nacimiento: vieja }), fila({ fecha_nacimiento: limite }), fila({ fecha_nacimiento: hoy })],
+      [
+        fila({ fecha_nacimiento: mañana }),
+        fila({ fecha_nacimiento: vieja }),
+        fila({ fecha_nacimiento: limite }),
+        fila({ fecha_nacimiento: hoy }),
+        fila({ fecha_nacimiento: adulto }),
+      ],
       true,
     );
-    expect(r.nuevos).toBe(2);
+    expect(r.nuevos).toBe(3);
     expect(r.errores).toEqual([
       { fila: 1, motivo: 'Fecha de nacimiento inválida (usá AAAA-MM-DD).' },
       { fila: 2, motivo: 'Fecha de nacimiento inválida (usá AAAA-MM-DD).' },
