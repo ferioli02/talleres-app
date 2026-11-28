@@ -8,9 +8,11 @@ type Props = {
   alCambiar: (valor: string) => void;
   tipo?: 'texto' | 'mail' | 'clave' | 'numero';
   error?: string;
+  // Con lineas, el campo es de varias líneas.
+  lineas?: number;
 };
 
-export function Campo({ etiqueta, valor, alCambiar, tipo = 'texto', error }: Props) {
+export function Campo({ etiqueta, valor, alCambiar, tipo = 'texto', error, lineas }: Props) {
   return (
     <View style={styles.campo}>
       <Text style={styles.etiqueta}>{etiqueta}</Text>
@@ -20,9 +22,11 @@ export function Campo({ etiqueta, valor, alCambiar, tipo = 'texto', error }: Pro
         onChangeText={alCambiar}
         secureTextEntry={tipo === 'clave'}
         keyboardType={tipo === 'mail' ? 'email-address' : tipo === 'numero' ? 'numeric' : 'default'}
-        autoCapitalize={tipo === 'texto' ? 'words' : 'none'}
+        autoCapitalize={tipo !== 'texto' ? 'none' : lineas != null ? 'sentences' : 'words'}
         autoCorrect={false}
-        style={[styles.entrada, error ? styles.conError : null]}
+        multiline={lineas != null}
+        numberOfLines={lineas}
+        style={[styles.entrada, lineas != null ? styles.variasLineas : null, error ? styles.conError : null]}
       />
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -47,6 +51,7 @@ const styles = StyleSheet.create({
     color: colores.verdeNoche,
     backgroundColor: colores.blanco,
   },
+  variasLineas: { paddingVertical: 10, textAlignVertical: 'top' },
   conError: { borderColor: colores.verdeNoche, borderWidth: 2 },
   error: { fontFamily: letra.negrita, fontSize: 14, color: colores.verdeNoche },
 });

@@ -324,6 +324,14 @@ describe('dar_de_baja', () => {
     const c = await nuevoChico('baja');
     await expect(como(db, com, 'select dar_de_baja($1)', [c])).rejects.toThrow('Ese chico ya está dado de baja.');
   });
+
+  it('falla si el chico no existe y no anota nada', async () => {
+    const com = await usuario(['comision']);
+    await expect(
+      como(db, com, 'select dar_de_baja($1)', ['00000000-0000-0000-0000-000000000000']),
+    ).rejects.toThrow('Ese chico no existe.');
+    expect(await actividad(com)).toEqual([]);
+  });
 });
 
 describe('guardar_tipo_cuota', () => {

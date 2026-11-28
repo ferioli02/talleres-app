@@ -71,3 +71,16 @@ export function useAccion(alTerminar: () => Promise<void>) {
 
   return { haciendo, errores, ejecutar, limpiar };
 }
+
+const POR_PAGINA = 1000;
+
+// La base devuelve hasta 1000 filas por pedido: se pide de a páginas hasta una más corta.
+export async function leerPaginas<T>(pedir: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: ErrorDb | null }>) {
+  const filas: T[] = [];
+  for (let desde = 0; ; desde += POR_PAGINA) {
+    const r = await pedir(desde, desde + POR_PAGINA - 1);
+    if (r.error) return { data: null, error: r.error };
+    filas.push(...(r.data ?? []));
+    if ((r.data ?? []).length < POR_PAGINA) return { data: filas, error: null };
+  }
+}

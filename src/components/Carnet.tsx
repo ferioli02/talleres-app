@@ -1,12 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Tarjeta } from '@/components/Tarjeta';
 import { colores, letra } from '@/lib/tema';
 
-type Props = { nombre: string; apellido: string; categoria: string | null; numeroSocio: number };
+// Sin `debe` (todavía no se sabe) no se muestra la tarjeta.
+type Props = { nombre: string; apellido: string; categoria: string | null; numeroSocio: number; debe?: boolean };
 
-export function Carnet({ nombre, apellido, categoria, numeroSocio }: Props) {
+export function Carnet({ nombre, apellido, categoria, numeroSocio, debe }: Props) {
   return (
-    <View accessible accessibilityLabel={`Carnet de socio de ${nombre} ${apellido}, número ${numeroSocio}`} style={styles.carnet}>
+    <View accessible accessibilityLabel={`Carnet de socio de ${nombre} ${apellido}, número ${numeroSocio}${debe == null ? '' : debe ? ', debe' : ', al día'}`} style={styles.carnet}>
       <View style={styles.datos}>
         <Text style={styles.nombre} numberOfLines={1}>{`${nombre} ${apellido}`}</Text>
         {categoria ? <Text style={styles.categoria}>{`Categoría ${categoria}`}</Text> : null}
@@ -15,6 +17,7 @@ export function Carnet({ nombre, apellido, categoria, numeroSocio }: Props) {
         <Text style={styles.socio}>Socio</Text>
         <Text style={styles.numero}>{numeroSocio}</Text>
       </View>
+      {debe == null ? null : <Tarjeta debe={debe} />}
     </View>
   );
 }

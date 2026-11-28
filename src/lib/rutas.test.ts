@@ -7,8 +7,11 @@ describe('inicioSegunRoles', () => {
   it('comisión va a comisión', () => {
     expect(inicioSegunRoles(['store', 'comision'])).toBe('/comision');
   });
-  it('store y profe van a familia', () => {
-    expect(inicioSegunRoles(['store'])).toBe('/familia');
+  it('store va a su panel, salvo que sea también comisión o admin', () => {
+    expect(inicioSegunRoles(['store'])).toBe('/store');
+    expect(inicioSegunRoles(['profe', 'store'])).toBe('/store');
+  });
+  it('profe va a familia', () => {
     expect(inicioSegunRoles(['profe'])).toBe('/familia');
   });
   it('sin roles va a familia', () => {

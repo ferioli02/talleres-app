@@ -1,0 +1,3 @@
+# Mercado Pago no manda JWT de Supabase: el aviso se valida con la firma x-signature.
+[functions.aviso-mp]
+verify_jwt = false

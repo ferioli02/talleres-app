@@ -37,7 +37,7 @@ it('la comisión ve el menú y la pantalla', async () => {
   sesion(['comision']);
   await render(<Layout />);
   expect(screen.getByText('contenido')).toBeTruthy();
-  for (const t of ['Pendientes', 'Padrón', 'Tipos de cuota', 'Cerrar sesión']) expect(screen.getByText(t)).toBeTruthy();
+  for (const t of ['Pendientes', 'Padrón', 'Cuotas', 'Pagos', 'Reportes', 'Reglamento', 'Actividad', 'Cerrar sesión']) expect(screen.getByText(t)).toBeTruthy();
 });
 
 it('el detalle de un chico deja marcado el Padrón', async () => {
@@ -58,7 +58,7 @@ it('importar deja marcado el Padrón', async () => {
 it('el estilo del Pressable bajo Link no es un arreglo (en la web rompe la página)', async () => {
   sesion(['comision']);
   await render(<Layout />);
-  for (const nombre of ['Pendientes', 'Padrón', 'Tipos de cuota']) {
+  for (const nombre of ['Pendientes', 'Padrón', 'Cuotas', 'Pagos', 'Reportes', 'Reglamento', 'Actividad']) {
     expect(Array.isArray(screen.getByRole('link', { name: nombre }).props.style)).toBe(false);
   }
 });

@@ -6,29 +6,25 @@ import { Aviso } from '@/components/Aviso';
 import { Boton } from '@/components/Boton';
 import { Carga } from '@/components/Carga';
 import { Confirmar } from '@/components/Confirmar';
+import { Deuda, type Cargo } from '@/components/Deuda';
 import { Enlace } from '@/components/Enlace';
 import { MarcaDatos } from '@/components/MarcaDatos';
 import { Opciones } from '@/components/Opciones';
 import { useAccion, useCarga } from '@/lib/carga';
 import { estados, type Chico } from '@/lib/chicos';
-import { formatearMonto } from '@/lib/formato';
+import { fechaCorta, formatearMonto } from '@/lib/formato';
 import { supabase } from '@/lib/supabase';
 import { colores, letra } from '@/lib/tema';
 
 type Detalle = Chico & { dni: string; fecha_nacimiento: string; tipo_cuota_id: number | null };
 type Adulto = { adulto_id: string; nombre: string; es_responsable: boolean; estado: 'pendiente' | 'aprobado'; datos_coinciden: boolean | null };
-type Datos = { chico: Detalle; adultos: Adulto[]; tipos: { id: number; nombre: string }[] };
-
-function fecha(iso: string) {
-  const [a, m, d] = iso.split('-');
-  return `${d}/${m}/${a}`;
-}
+type Datos = { chico: Detalle; adultos: Adulto[]; tipos: { id: number; nombre: string }[]; cargos: Cargo[] };
 
 export default function DetalleChico() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const leer = useCallback(async () => {
     // DNI (tapado) y fecha vienen descifrados de la base; las columnas cifradas no se leen.
-    const [c, d, v, t] = await Promise.all([
+    const [c, d, v, t, g] = await Promise.all([
       supabase
         .from('chicos')
         .select('id, nombre, apellido, numero_socio, estado, tipo_cuota_id, categorias(nombre), tipos_cuota(nombre, monto)')
@@ -37,8 +33,9 @@ export default function DetalleChico() {
       supabase.rpc('detalle_chico', { p_chico: id }).maybeSingle(),
       supabase.from('vinculos').select('adulto_id, es_responsable, estado, datos_coinciden').eq('chico_id', id),
       supabase.from('tipos_cuota').select('id, nombre').eq('activo', true).order('nombre'),
+      supabase.rpc('estado_cuenta', { p_chico: id }),
     ]);
-    const error = c.error ?? d.error ?? v.error ?? t.error;
+    const error = c.error ?? d.error ?? v.error ?? t.error ?? g.error;
     if (error) return { data: null, error };
     if (!c.data || !d.data) return { data: null, error: { message: 'Ese chico no existe.', code: 'P0001' } };
     const vinculos = v.data as Omit<Adulto, 'nombre'>[];
@@ -46,7 +43,7 @@ export default function DetalleChico() {
     if (p.error) return { data: null, error: p.error };
     const nombres = new Map((p.data as { id: string; nombre: string }[]).map((x) => [x.id, x.nombre]));
     const adultos = vinculos.map((x) => ({ ...x, nombre: nombres.get(x.adulto_id) ?? 'Sin nombre' }));
-    return { data: { chico: { ...(c.data as object), ...(d.data as object) } as Detalle, adultos, tipos: t.data as Datos['tipos'] }, error: null };
+    return { data: { chico: { ...(c.data as object), ...(d.data as object) } as Detalle, adultos, tipos: t.data as Datos['tipos'], cargos: g.data as Cargo[] }, error: null };
   }, [id]);
 
   const { datos, error, recargar } = useCarga<Datos>(leer);
@@ -57,7 +54,9 @@ export default function DetalleChico() {
 
   return (
     <View style={styles.pantalla}>
-      <Enlace texto="Volver al padrón" href="/comision/padron" />
+      <View style={styles.volver}>
+        <Enlace texto="Volver al padrón" href="/comision/padron" />
+      </View>
       <Carga error={error} cargando={!datos} alReintentar={recargar} />
       {!datos ? null : (
         <>
@@ -66,7 +65,7 @@ export default function DetalleChico() {
             {[
               ['Número de socio', String(datos.chico.numero_socio)],
               ['DNI', datos.chico.dni],
-              ['Fecha de nacimiento', fecha(datos.chico.fecha_nacimiento)],
+              ['Fecha de nacimiento', fechaCorta(datos.chico.fecha_nacimiento)],
               ['Categoría', datos.chico.categorias?.nombre ?? '-'],
               ['Tipo de cuota', datos.chico.tipos_cuota ? `${datos.chico.tipos_cuota.nombre} ${formatearMonto(datos.chico.tipos_cuota.monto)}` : '-'],
               ['Estado', estados[datos.chico.estado]],
@@ -77,6 +76,11 @@ export default function DetalleChico() {
               </View>
             ))}
           </View>
+
+          <Text accessibilityRole="header" style={styles.subtitulo}>
+            Lo que debe
+          </Text>
+          <Deuda chicoId={datos.chico.id} cargos={datos.cargos} alTerminar={recargar} puedePerdonar />
 
           <Text accessibilityRole="header" style={styles.subtitulo}>
             Adultos
@@ -149,6 +153,7 @@ export default function DetalleChico() {
 
 const styles = StyleSheet.create({
   pantalla: { gap: 16 },
+  volver: { alignSelf: 'flex-start' },
   titulo: { fontFamily: letra.extra, fontSize: 28, color: colores.verdeNoche },
   subtitulo: { fontFamily: letra.extra, fontSize: 20, color: colores.verdeNoche, marginTop: 8 },
   dato: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colores.linea },

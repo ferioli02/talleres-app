@@ -4,6 +4,8 @@ import Pendientes from '@/app/comision/index';
 import { supabase } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn() } }));
+// El resumen tiene sus propias pruebas (resumen-cobranza.test.tsx): acá solo se ve que está.
+jest.mock('@/components/ResumenCobranza', () => ({ ResumenCobranza: () => require('react').createElement(require('react-native').Text, null, 'resumen del mes') }));
 jest.mock('expo-router', () => ({
   useFocusEffect: (f: () => void) => require('react').useEffect(f, []),
   Link: ({ children }: { children: unknown }) => children,
@@ -28,6 +30,12 @@ beforeEach(() => {
     lectura(t === 'categorias' ? [{ id: 1, nombre: '2016' }, { id: 2, nombre: '2017' }] : [{ id: 5, nombre: 'Común', monto: 1000, activo: true }, { id: 6, nombre: 'Vieja', monto: 1, activo: false }])) as never);
   rpc.mockImplementation(((nombre: string) =>
     Promise.resolve(nombre === 'pendientes' ? { data: pendientesDb, error: null } : { data: null, error: null })) as never);
+});
+
+it('arriba van el resumen del mes y debajo lo pendiente', async () => {
+  await render(<Pendientes />);
+  expect(await screen.findByText('resumen del mes')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Pendientes' })).toBeTruthy();
 });
 
 it('muestra el chico y marca al adulto cuyos datos no coinciden', async () => {

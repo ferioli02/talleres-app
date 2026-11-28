@@ -1,9 +1,9 @@
 import { readSheet } from 'read-excel-file/browser';
-import writeXlsxFile from 'write-excel-file/browser';
-
-import type { filasParaExcel } from './excel';
+import writeXlsxFile, { type SheetData } from 'write-excel-file/browser';
 
 export const leerExcel = (archivo: File) => readSheet(archivo);
 
-export const descargarExcel = (filas: ReturnType<typeof filasParaExcel>, nombre: string) =>
-  writeXlsxFile(filas, { columns: [{ width: 16 }, { width: 12 }, { width: 22 }, { width: 22 }, { width: 20 }, { width: 14 }, { width: 18 }, { width: 14 }] }).toFile(nombre);
+const anchosPadron = [16, 12, 22, 22, 20, 14, 18, 14];
+
+export const descargarExcel = (filas: SheetData, nombre: string, anchos = anchosPadron) =>
+  writeXlsxFile(filas, { columns: anchos.map((width) => ({ width })) }).toFile(nombre);

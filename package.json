@@ -55,14 +55,16 @@
         "preset": "jest-expo",
         "testPathIgnorePatterns": [
           "/node_modules/",
-          "<rootDir>/tests/db/"
+          "<rootDir>/tests/db/",
+          "<rootDir>/supabase/"
         ]
       },
       {
         "displayName": "db",
         "testEnvironment": "node",
         "testMatch": [
-          "<rootDir>/tests/db/**/*.test.ts"
+          "<rootDir>/tests/db/**/*.test.ts",
+          "<rootDir>/supabase/functions/**/*.test.ts"
         ],
         "transform": {
           "\\.ts$": [

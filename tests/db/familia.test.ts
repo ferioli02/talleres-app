@@ -173,6 +173,8 @@ it('un segundo adulto pendiente no ve categoría ni número de socio', async () 
       estado_vinculo: 'pendiente',
       es_responsable: false,
       monto_cuota: null,
+      debe: null,
+      deuda: null,
     },
   ]);
 });

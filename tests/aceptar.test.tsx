@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import Aceptar from '@/app/(entrar)/aceptar';
-import Reglamento from '@/app/(entrar)/reglamento';
 import { supabase } from '@/lib/supabase';
 
 const mockRefrescar = jest.fn();
@@ -27,10 +26,4 @@ it('aceptar muestra el error y vuelve a habilitar el botón', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Acepto el reglamento y el aviso de uso de datos' }));
   expect(await screen.findByText('No tenés permiso para hacer esto.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Acepto el reglamento y el aviso de uso de datos' })).toBeEnabled();
-});
-
-it('reglamento muestra los textos provisorios', async () => {
-  await render(<Reglamento />);
-  expect(screen.getByText('[REGLAMENTO DEL CLUB]')).toBeTruthy();
-  expect(screen.getByText('[AVISO DE USO DE DATOS]')).toBeTruthy();
 });

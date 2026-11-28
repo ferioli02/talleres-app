@@ -4,17 +4,17 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Boton } from '@/components/Boton';
 import { colores, letra } from '@/lib/tema';
 
-type Props = { texto: string; etiqueta?: string; cargando: boolean; deshabilitado?: boolean; alConfirmar: () => Promise<unknown> };
+type Props = { texto: string; etiqueta?: string; pregunta?: string; cargando: boolean; deshabilitado?: boolean; alConfirmar: () => Promise<unknown> };
 
 // Botón que pide confirmar en la misma fila, sin ventanas del navegador.
-export function Confirmar({ texto, etiqueta, cargando, deshabilitado, alConfirmar }: Props) {
+export function Confirmar({ texto, etiqueta, pregunta = '¿Seguro?', cargando, deshabilitado, alConfirmar }: Props) {
   const [pidiendo, setPidiendo] = useState(false);
   if (!pidiendo) {
     return <Boton texto={texto} etiqueta={etiqueta} variante="secundario" deshabilitado={deshabilitado} onPress={() => setPidiendo(true)} />;
   }
   return (
     <View style={styles.fila}>
-      <Text style={styles.texto}>¿Seguro?</Text>
+      <Text style={styles.texto}>{pregunta}</Text>
       <Boton
         texto="Confirmar"
         etiqueta={`Confirmar: ${etiqueta ?? texto}`}

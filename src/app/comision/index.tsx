@@ -7,6 +7,7 @@ import { Carga } from '@/components/Carga';
 import { Confirmar } from '@/components/Confirmar';
 import { MarcaDatos } from '@/components/MarcaDatos';
 import { Opciones } from '@/components/Opciones';
+import { ResumenCobranza } from '@/components/ResumenCobranza';
 import { useAccion, useCarga } from '@/lib/carga';
 import { supabase } from '@/lib/supabase';
 import { colores, letra } from '@/lib/tema';
@@ -73,6 +74,7 @@ export default function Pendientes() {
   const accion = useAccion(recargar);
   return (
     <View style={styles.pantalla}>
+      <ResumenCobranza />
       <Text accessibilityRole="header" style={styles.titulo}>
         Pendientes
       </Text>
@@ -95,8 +97,8 @@ export default function Pendientes() {
 }
 
 const styles = StyleSheet.create({
-  pantalla: { gap: 16 },
-  titulo: { fontFamily: letra.extra, fontSize: 28, color: colores.verdeNoche },
+  pantalla: { gap: 32 },
+  titulo: { fontFamily: letra.extra, fontSize: 22, color: colores.verdeNoche },
   fila: { gap: 10, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colores.linea },
   nombre: { fontFamily: letra.negrita, fontSize: 18, color: colores.verdeNoche },
   texto: { fontFamily: letra.normal, fontSize: 16, color: colores.verdeNoche },

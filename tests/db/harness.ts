@@ -48,6 +48,15 @@ export async function como<T>(db: PGlite, usuarioId: string | null, sql: string,
   });
 }
 
+// Como la clave del servidor (service_role), sin usuario: así llaman las Edge Functions.
+export async function comoServidor<T>(db: PGlite, sql: string, params: unknown[] = []): Promise<T[]> {
+  return db.transaction(async (tx) => {
+    await tx.exec('set local role service_role');
+    const { rows } = await tx.query<T>(sql, params);
+    return rows;
+  });
+}
+
 // Como superusuario: DNI y fecha se guardan cifrados con las mismas funciones que usa la base.
 export async function insertarChico(
   db: PGlite,
